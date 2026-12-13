@@ -1,0 +1,10 @@
+# Runtime artifacts (regenerated on every run)
+lab-*/
+report.html
+findings.json
+nmap.xml
+exploit.rc
+
+# Python
+__pycache__/
+*.pyc
