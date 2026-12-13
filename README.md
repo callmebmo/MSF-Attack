@@ -1,7 +1,7 @@
 # Metasploitable 2 Attack & Report Script v2
 
 A three-phase pentest orchestrator for an **authorized** lab (Metasploitable 2).
-You give it one IP; it scans, stages exploitation, and lets you connect — then
+You give it one IP; it scans, stages exploitation, and lets you connect - then
 writes a full HTML report.
 
 > ⚠️ **Authorized use only.** Run this only against machines you own or have
@@ -20,27 +20,27 @@ python3 msf_attack.py <TARGET_IP> --phase3
 ```
 
 That's everything needed to work. `smbmap` and `msfconsole` are extra and
-optional — see [Requirements](#requirements). To use the `./run_attack.sh`
+optional - see [Requirements](#requirements). To use the `./run_attack.sh`
 launcher instead, make it executable first: `chmod +x run_attack.sh`.
 
 ## The three phases (chained, in order)
 
-1. **Phase 1 — Recon.** Runs `nmap -sV` + NSE scripts on the target, parses the
+1. **Phase 1 - Recon.** Runs `nmap -sV` + NSE scripts on the target, parses the
    XML, and matches every detected service/version against `vuln_db.json`.
    Produces a structured list of `findings` (saved to `findings.json`).
-2. **Phase 2 — Staging.** For each finding it probes the port, exploits SMB null
+2. **Phase 2 - Staging.** For each finding it probes the port, exploits SMB null
    sessions (via `smbmap`/`smbclient`), and writes a ready-to-run msfconsole
    resource script (`exploit.rc`) with a reliable payload preconfigured.
-3. **Phase 3 — Connect.** Reuses the same findings to connect to the services —
+3. **Phase 3 - Connect.** Reuses the same findings to connect to the services -
    from an interactive menu, or automatically with `--auto`, dropping you into
    the first access that works (the root bind shell on 1524 is tried first).
 
 A single `findings` object flows through **phase 1 → phase 2 → phase 3**.
 
-Findings come from what nmap **actually sees**, not a fixed table — so the tool
+Findings come from what nmap **actually sees**, not a fixed table - so the tool
 reflects the live target.
 
-## Design — a generic engine + a swappable catalog
+## Design - a generic engine + a swappable catalog
 
 The distinguishing idea of this tool is that **`msf_attack.py` carries no
 vulnerability knowledge of its own.** Every port, match regex, severity,
@@ -51,7 +51,7 @@ the code.
 
 Consequences:
 
-- **Extend without touching code.** Add a service by adding a JSON entry — no
+- **Extend without touching code.** Add a service by adding a JSON entry - no
   Python edits, no redeploy.
 - **Retarget the engine.** Point `--db other_catalog.json` at a different
   environment (not just Metasploitable) and the same engine drives it.
@@ -88,7 +88,7 @@ Keyed by port; each port has a `service`, `versions`, and a list of `findings`:
 ## Requirements
 
 - **Python 3.9+**
-- **nmap** — required
+- **nmap** - required
 - Optional clients used in phase 3 if present (otherwise the command is just
   shown): `smbclient`, `smbmap`, `mysql`, `psql`, `ftp`, `telnet`, `nc`,
   `curl`, `vncviewer`, `rlogin`, `msfconsole`.
@@ -97,7 +97,7 @@ Keyed by port; each port has a `service`, `versions`, and a list of `findings`:
 # Fedora (dnf)
 sudo dnf install -y nmap samba-client postgresql mariadb nmap-ncat telnet ftp curl tigervnc
 
-# smbmap isn't packaged for Fedora — install it per-user with pipx:
+# smbmap isn't packaged for Fedora - install it per-user with pipx:
 sudo dnf install -y pipx && pipx install smbmap
 # (smbclient from samba-client also covers SMB, so smbmap is optional)
 
@@ -111,7 +111,7 @@ sudo dnf install -y pipx && pipx install smbmap
 
 Debian/Kali equivalent: `sudo apt install nmap smbclient smbmap postgresql-client default-mysql-client ftp netcat-traditional curl`.
 
-Only **nmap** is required. Every other tool is optional — if a client is
+Only **nmap** is required. Every other tool is optional - if a client is
 missing, phase 3 just prints the command instead of launching it.
 
 ## Usage
@@ -165,14 +165,14 @@ python3 msf_attack.py --load lab-YYYYMMDD-HHMMSS --auto
    ip a                                   # see your own subnet
    nmap -sn 192.168.x.0/24                # list live hosts
    ```
-2. **Scan all ports**, not just the Metasploitable defaults — you don't know
+2. **Scan all ports**, not just the Metasploitable defaults - you don't know
    what the box runs:
    ```bash
    python3 msf_attack.py <TARGET_IP> --ports 1-65535 --phase1-only
    xdg-open report.html
    ```
    The report's **"Open services"** table lists *every* open port nmap finds,
-   even services not in the catalog — that's your recon. The **"Findings"**
+   even services not in the catalog - that's your recon. The **"Findings"**
    table only fills in for services the catalog recognises.
 3. **Try for access**, then hunt the flag once you land a shell:
    ```bash
@@ -184,29 +184,29 @@ python3 msf_attack.py --load lab-YYYYMMDD-HHMMSS --auto
    ```
 
 > If the target isn't Metasploitable 2, add catalog entries for its services in
-> `vuln_db.json` (see the schema above) — no code changes needed. Recon via the
+> `vuln_db.json` (see the schema above) - no code changes needed. Recon via the
 > open-services table works regardless.
 
 ## Output
 
 Each run creates `./lab-YYYYMMDD-HHMMSS/`:
 
-- `report.html` — readable report (services, findings, phase 2 results)
-- `findings.json` — structured data (reloadable with `--load`)
-- `nmap.xml` — raw nmap output
-- `exploit.rc` — resource script: `msfconsole -q -r exploit.rc`
+- `report.html` - readable report (services, findings, phase 2 results)
+- `findings.json` - structured data (reloadable with `--load`)
+- `nmap.xml` - raw nmap output
+- `exploit.rc` - resource script: `msfconsole -q -r exploit.rc`
 
 The report is also written to `--out` (default `report.html`) in the project root.
 
 ## Files
 
-- `msf_attack.py` — the 3-phase orchestrator
-- `vuln_db.json` — vulnerability catalog (port → match regex → action/module/client)
-- `run_attack.sh` / `run_attack.bat` — convenience launchers
+- `msf_attack.py` - the 3-phase orchestrator
+- `vuln_db.json` - vulnerability catalog (port → match regex → action/module/client)
+- `run_attack.sh` / `run_attack.bat` - convenience launchers
 
 ## Vulnerabilities covered
 
 vsftpd 2.3.4 backdoor · Samba `usermap_script` · SMB null session · UnrealIRCd
 3.2.8.1 backdoor (6667) · distccd RCE (3632) · Java RMI · Tomcat Manager
 (8180) · MySQL/PostgreSQL default creds · VNC weak password · root bind shell
-(1524) · r-services trust abuse · NFS/RPC · SMTP VRFY — and more.
+(1524) · r-services trust abuse · NFS/RPC · SMTP VRFY - and more.
