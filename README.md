@@ -4,7 +4,7 @@ A three-phase pentest orchestrator for an **authorized** lab (Metasploitable 2).
 You give it one IP; it scans, stages exploitation, and lets you connect - then
 writes a full HTML report.
 
-> ⚠️ **Authorized use only.** Run this only against machines you own or have
+>  **Authorized use only.** Run this only against machines you own or have
 > written permission to test. The script asks for a `YES` confirmation before
 > scanning.
 
