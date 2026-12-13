@@ -48,8 +48,10 @@ DEFAULT_PORTS = (
     "3306,3632,5432,5900,6667,8009,8180"
 )
 
-# NSE scripts: light discovery that works on any host.
-NSE_SCRIPTS = ("banner,ftp-anon,smb-os-discovery,smb-enum-shares,"
+# NSE scripts: light discovery that works on any host. 'vulners' maps each
+# detected service version to known CVEs (needs internet), which is what makes
+# the tool useful against targets that aren't in the catalog.
+NSE_SCRIPTS = ("banner,vulners,ftp-anon,smb-os-discovery,smb-enum-shares,"
                "mysql-info,http-title,ssl-enum-ciphers")
 
 # Design note: this script carries NO vulnerability knowledge of its own.
@@ -153,13 +155,13 @@ def detect_lhost(target: str) -> str:
 # PHASE 1 - recon / enumeration
 # ---------------------------------------------------------------------------
 
-def nmap_scan(target: str, out_xml: Path, *, ports: str, timeout_s: int,
+def nmap_scan(target: str, out_xml: Path, *, ports: str, nse: str, timeout_s: int,
               dry_run: bool) -> Tuple[int, str, str]:
     cmd = [
         "nmap", "-Pn", "-n", "-T4", "--open", "--reason",
         "-sV", "--version-intensity", "5",
         "-p", ports,
-        "--script", NSE_SCRIPTS,
+        "--script", nse,
         "-oX", str(out_xml),
         target,
     ]
@@ -225,6 +227,49 @@ def match_findings(services: List[Service], db: Dict[str, Any],
                 env=dict(spec.get("env", {})),
             ))
     return sorted(findings, key=lambda f: f.port)
+
+
+def cve_findings(services: List[Service]) -> List[Finding]:
+    """Generic, catalog-independent findings from the nmap 'vulners' script.
+
+    Maps each detected service version to its known CVEs. This is what lets the
+    tool surface something on targets that aren't Metasploitable. Needs internet
+    (vulners queries an online API); with no network it simply yields nothing.
+    """
+    out: List[Finding] = []
+    for svc in services:
+        raw = svc.scripts.get("vulners", "")
+        if not raw.strip():
+            continue
+        # vulners prints lines like: "CVE-2010-4478  7.5  https://vulners.com/..."
+        best: Dict[str, float] = {}
+        for cve, score in re.findall(r"(CVE-\d{4}-\d+)\s+(\d+\.\d+)", raw):
+            s = float(score)
+            if cve not in best or s > best[cve]:
+                best[cve] = s
+        for cve in re.findall(r"CVE-\d{4}-\d+", raw):   # CVEs without a score
+            best.setdefault(cve, 0.0)
+        if not best:
+            continue
+        ranked = sorted(best.items(), key=lambda kv: kv[1], reverse=True)
+        top_score = ranked[0][1]
+        severity = "High" if top_score >= 7 else "Medium" if top_score >= 4 else "Low"
+        shown = ranked[:12]
+        listing = "\n".join(
+            f"  {cve}  CVSS {score if score else '?'}  https://vulners.com/cve/{cve}"
+            for cve, score in shown)
+        if len(ranked) > len(shown):
+            listing += f"\n  ... and {len(ranked) - len(shown)} more"
+        out.append(Finding(
+            port=svc.port,
+            service=svc.name or "service",
+            name=f"Known CVEs for {svc.banner() or svc.name} ({len(ranked)})",
+            severity=severity,
+            action="note",
+            banner=svc.banner() or svc.name,
+            command=f"nmap -sV --script vulners -p{svc.port} <target>\n{listing}",
+        ))
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -501,6 +546,7 @@ def main() -> int:
     ap.add_argument("--out", default="report.html", help="HTML report output (default: report.html)")
     ap.add_argument("--ports", default=DEFAULT_PORTS, help="Ports to scan (default: Metasploitable surface)")
     ap.add_argument("--db", default=str(VULN_DB_PATH), help="Vulnerability catalog to load (default: vuln_db.json)")
+    ap.add_argument("--no-cve", action="store_true", help="Skip the generic nmap 'vulners' CVE lookup (offline / faster)")
     ap.add_argument("--timeout", type=int, default=300, help="Per-command timeout in seconds")
     ap.add_argument("--phase1-only", action="store_true", help="Stop after enumeration (scan only)")
     ap.add_argument("--phase3", action="store_true", help="After phases 1-2, open the connection menu")
@@ -562,8 +608,11 @@ def main() -> int:
     xml = outdir / "nmap.xml"
 
     # ---------- PHASE 1 ----------
+    nse = NSE_SCRIPTS
+    if args.no_cve:
+        nse = nse.replace("vulners,", "").replace(",vulners", "")
     print(f"\n[PHASE 1] Enumerating {target} ...")
-    rc, out, err = nmap_scan(target, xml, ports=args.ports,
+    rc, out, err = nmap_scan(target, xml, ports=args.ports, nse=nse,
                              timeout_s=args.timeout, dry_run=args.dry_run)
     if args.dry_run:
         print(out)
@@ -572,6 +621,8 @@ def main() -> int:
 
     services = parse_services(xml)
     findings = match_findings(services, db, target, lhost, args.user)
+    if not args.no_cve:
+        findings = sorted(findings + cve_findings(services), key=lambda f: f.port)
     print(f"  open services : {len(services)}")
     print(f"  findings      : {len(findings)}  ({severity_summary(findings)})")
     for f in sorted(findings, key=lambda x: (SEV_RANK.get(x.severity, 9), x.port)):

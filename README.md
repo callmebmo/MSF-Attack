@@ -26,8 +26,12 @@ launcher instead, make it executable first: `chmod +x run_attack.sh`.
 ## The three phases (chained, in order)
 
 1. **Phase 1 - Recon.** Runs `nmap -sV` + NSE scripts on the target, parses the
-   XML, and matches every detected service/version against `vuln_db.json`.
-   Produces a structured list of `findings` (saved to `findings.json`).
+   XML, and matches every detected service/version against `vuln_db.json`. It
+   also runs nmap's `vulners` script to map each service version to its known
+   CVEs, so vulnerable services show up even when they aren't in the catalog
+   (this is what makes it useful against non-Metasploitable targets; needs
+   internet, disable with `--no-cve`). Produces a structured list of `findings`
+   (saved to `findings.json`).
 2. **Phase 2 - Staging.** For each finding it probes the port, exploits SMB null
    sessions (via `smbmap`/`smbclient`), and writes a ready-to-run msfconsole
    resource script (`exploit.rc`) with a reliable payload preconfigured.
@@ -131,6 +135,7 @@ On Windows: `run_attack.bat`, or `py msf_attack.py <target_ip>`.
 | `--out <file>` | HTML report output (default: `report.html`) |
 | `--ports <spec>` | Ports to scan (default: the Metasploitable surface) |
 | `--db <file>` | Vulnerability catalog to load (default: `vuln_db.json`) |
+| `--no-cve` | Skip the generic `vulners` CVE lookup (use offline, or for a faster scan) |
 | `--timeout <s>` | Per-command timeout (default: 300) |
 | `--phase1-only` | Stop after enumeration (scan only) |
 | `--phase3` | After phases 1–2, open the connection menu |
@@ -183,9 +188,11 @@ python3 msf_attack.py --load lab-YYYYMMDD-HHMMSS --auto
    cat /root/flag* /home/*/flag* 2>/dev/null
    ```
 
-> If the target isn't Metasploitable 2, add catalog entries for its services in
-> `vuln_db.json` (see the schema above) - no code changes needed. Recon via the
-> open-services table works regardless.
+> If the target isn't Metasploitable 2, you still get two things: the
+> open-services table (full recon), and the `vulners` CVE lookup, which flags
+> known CVEs for whatever versions the box runs. For automated *exploitation* of
+> a non-catalog service, add an entry for it in `vuln_db.json` (see the schema
+> above) - no code changes needed.
 
 ## Output
 
