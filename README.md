@@ -45,10 +45,12 @@ sudo dnf install -y nmap nmap-ncat samba-client curl wget python3 \
                     hydra john hashcat sqlmap nikto
 
 # gobuster / ffuf / searchsploit / whatweb / enum4linux aren't in Fedora's
-# repos. Easiest route for a class laptop is pipx + go, or just run the
-# commands the report prints on a box that has them:
-sudo dnf install -y pipx golang && pipx install ffuf 2>/dev/null
+# repos. Install via go, or just run the commands the report prints on a box
+# that has them. (gobuster and ffuf are Go programs, not pip packages.)
+sudo dnf install -y golang
 go install github.com/OJ/gobuster/v3@latest    # adds ~/go/bin to PATH
+go install github.com/ffuf/ffuf/v2@latest
+export PATH="$PATH:$HOME/go/bin"               # add to ~/.bashrc to keep it
 git clone https://gitlab.com/exploit-database/exploitdb /opt/exploitdb \
   && sudo ln -sf /opt/exploitdb/searchsploit /usr/local/bin/searchsploit
 

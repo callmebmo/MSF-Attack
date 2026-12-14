@@ -224,6 +224,39 @@ def detect_lhost(target: str = "8.8.8.8") -> str:
         return "127.0.0.1"
 
 
+def check_env() -> int:
+    """Report what's installed, so you can confirm the box before the exam."""
+    print("VulnHub Attack & Report - environment check")
+    print("=" * 50)
+    print(f"Python      : {sys.version.split()[0]}  ({sys.executable})")
+    print(f"Platform    : {sys.platform}")
+    print(f"Catalog     : {'found' if VULN_DB_PATH.exists() else 'MISSING'}  ({VULN_DB_PATH.name})")
+    groups = {
+        "required": ["nmap"],
+        "net/shell": ["nc", "ncat", "curl", "wget"],
+        "web": ["gobuster", "ffuf", "feroxbuster", "nikto", "whatweb"],
+        "exploit": ["searchsploit", "msfconsole", "sqlmap", "hydra"],
+        "smb/ftp": ["smbclient", "smbmap", "enum4linux", "enum4linux-ng", "ftp"],
+        "db clients": ["mysql", "psql"],
+    }
+    for group, tools in groups.items():
+        marks = [f"{t} {'OK' if have(t) else '--'}" for t in tools]
+        print(f"  {group:<11}: " + "   ".join(marks))
+    wl = next((w for w in WORDLISTS if Path(w).exists()), None)
+    print(f"  wordlist   : {wl or 'none found (install seclists or use --wordlist)'}")
+    print()
+    if not have("nmap"):
+        print("[!] nmap is REQUIRED and missing:  sudo dnf install -y nmap")
+        return 1
+    missing = [t for g in ("net/shell", "web", "exploit", "smb/ftp")
+               for t in groups[g] if not have(t)]
+    if missing:
+        print("[i] Optional tools missing (the script prints their commands instead):")
+        print("    " + ", ".join(missing))
+    print("[OK] nmap present - the core workflow will run. Python is only stdlib, no pip needed.")
+    return 0
+
+
 def guess_cidr(lhost: str) -> str:
     """Best-effort /24 for the local subnet (good enough for a lab network)."""
     parts = lhost.split(".")
@@ -864,6 +897,7 @@ code{{background:#2d2d2d;padding:2px 5px;border-radius:4px}}
 def main() -> int:
     ap = argparse.ArgumentParser(description="VulnHub Attack & Report workflow (discover -> scan -> enum -> exploit -> shell)")
     ap.add_argument("target", nargs="?", help="Target IP / hostname (omit with --discover)")
+    ap.add_argument("--check", action="store_true", help="Check which tools are installed on this box and exit")
     ap.add_argument("--discover", action="store_true", help="Ping-sweep the local subnet to find the VM, then continue if a target is given")
     ap.add_argument("--lhost", default="", help="Your IP for reverse shells (default: auto-detect)")
     ap.add_argument("--lport", type=int, default=4444, help="Your listener port for reverse shells (default: 4444)")
@@ -881,6 +915,9 @@ def main() -> int:
     ap.add_argument("--yes", action="store_true", help="Skip the authorization confirmation")
     ap.add_argument("--dry-run", action="store_true", help="Print commands without executing")
     args = ap.parse_args()
+
+    if args.check:
+        return check_env()
 
     print("VulnHub Attack & Report v3")
     print("=" * 50)
