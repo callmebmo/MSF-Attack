@@ -1,10 +1,13 @@
 @echo off
 cd /d "C:\Users\triou\Documents\Projects\MSF-Attack"
-echo Metasploitable 2 Attack ^& Report Generator v2
-echo ==============================================
+echo VulnHub Attack ^& Report v3
+echo ==========================
 echo.
-echo Runs the 3-phase orchestrator on Windows. For Linux, use run_attack.sh
-echo Note: live scan/exploit needs nmap (and optional clients) in PATH.
+echo Examples:
+echo   run_attack.bat --discover
+echo   run_attack.bat 192.168.56.120
 echo.
-py msf_attack.py 192.168.56.101 %*
+echo Note: live scanning needs nmap in PATH; this workflow targets Linux/Fedora.
+echo.
+py msf_attack.py %*
 pause
